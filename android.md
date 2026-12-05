@@ -94,7 +94,7 @@ Box(modifier = modifier) {
 
 这么写的话，Box首先把图片放上去，然后是文字，因为文字是最后一行，所以最后的展示效果就是文字在图片上方。
 
-### Spacer
+### 2.2.3 Spacer
 这个容器可以交叉放在Column或者Row的作用域间隔，用来创建一个空白空间（其实用padding也可以做到）
 ```
 Column(modifier = Modifier.padding(33.dp)) {  
@@ -106,9 +106,32 @@ Column(modifier = Modifier.padding(33.dp)) {
 }
 ```
 
-### 2.2.3 装饰
+### 2.2.4 输入框
+在Compose里，用于输入框的composable是TextField
+代码示例如下
+```
+@Composable  
+fun EditNumberField(modifier: Modifier = Modifier) {  
+    var amountInput by remember{ mutableStateOf("")}  
+    TextField(  
+        value = amountInput,  
+        onValueChange = { amountInput = it },  
+        modifier = modifier,  
+        label = {Text(text = stringResource(R.string.bill_amount))},  
+        singleLine = true,  
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)  
+    )  
+  
+}
+```
+一般是需要一个state来记录输入框的内容，这样当值改变时，TextField会再执行一遍，从而回显用户输入的那个值
+TextField还接受其他参数
+1. label： 接受lambda表达式，里面放compsable，就可以在输入框上面显示它的label
+2. singleLine: 默认输入框是允许换行的，指定该参数为true可以把输入框变成单行的
+3. keyboardOptions：指定配套的键盘默认是什么类型
+### 2.2.5 装饰
 
-#### 2.2.3.1 padding
+#### 2.2.5.1 padding
 
 这个装饰可以修改内边距，也就是容器内容和容器边框之间的距离。
 看上去就好像内容和边框中间填充了一层，所以叫padding
@@ -145,7 +168,7 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 
 
 
-### 2.2.4 布局
+### 2.2.6 布局
 
 UI布局基于`containment`,译为包含关系，意味着component里面可以包含一个或者多个`component`被包含的在术语里被称为`Childred`起到包含作用的那个`component`就被称为`parent`在安卓开发中，有几类的作为`parent`的`component` 比较常见
 
@@ -161,9 +184,9 @@ UI布局基于`containment`,译为包含关系，意味着component里面可以�
 
 而主轴和交叉轴要在具体的容器里，你才知道是哪个
 
-#### 2.2.4.1 Column
+#### 2.2.6.1 Column
 
-##### 2.2.4.1.1 arrangement
+##### 2.2.6.1.1 arrangement
 
 对于Column来说，它的Children是竖直排的，所以竖直方向就是Column的主轴
 
@@ -196,7 +219,7 @@ UI布局基于`containment`,译为包含关系，意味着component里面可以�
 
 2. verticalArrangement = Arrangement.Bottom 放在最低端
 
-##### 2.2.4.1.2 alignment
+##### 2.2.6.1.2 alignment
 
 一旦column决定了Children在垂直轴的位置，接下来的水平轴位置就要靠alignment来决定了。
 
@@ -233,7 +256,7 @@ Column(
    
    
 
-#### 2.2.4.2 Row
+#### 2.2.6.2 Row
 
 既然你已经知道了Column，那么Row就很简单了。
 
@@ -263,7 +286,7 @@ Alignment管交叉轴，也就是竖直怎么排
     }
 ```
 
-#### 2.2.4.3 box
+#### 2.2.6.3 box
 
 box没有什么主轴交叉轴，决定box内children的布局就是它的一个参数contentAlignment
 
@@ -313,9 +336,21 @@ Column (modifier = modifier.padding(8.dp),verticalArrangement  =  Arrangement.Ce
 
 如上，Arrangement.Center参数决定了Column容器的所有Text会居中
 
+#### 2.2.6.4 wrapContentSize
+这个可以指定容器本身应该在Parent容器中如何放置自己
+示例
+```
+Column(
+    modifier = Modifier
+        .fillMaxSize()
+        .wrapContentSize(Alignment.Center)
+)
+```
+
+wrapContentSize就会把Column自己放在居中的位置，并收缩到能刚好占满Children内容的大小。
 
 
-### 2.2.5 对齐
+### 2.2.7 对齐
 
 对齐Align也算是跟位置有关，它调整的是Children在垂直方向的
 
@@ -334,6 +369,105 @@ Column (verticalArrangement  =  Arrangement.Center,) {
 
 `textAlign = TextAlign.Center` 和  `align(alignment = Alignment.End)` 决定了文字的布局
 
+### 2.2.8 在容器里保存状态
+从设计上来讲，容器是无状态的，因为它就是一个函数，它存不了任何值。
+但是如果业务需要的话。。。
+比如说Button这个compsable的onClick事件逻辑需要保存上次事件执行的结果。并根据这个结果对UI做一点变动。
+那么函数也可以用黑魔法来保存值，甚至当值变动时，**Recomposition**，也就是执行相关的composable函数来重新渲染UI.
+这就引出了我们今天的主角 `remember` 委托类
+代码示例
+```
+@Composable  
+fun DiceWithButtonAndImage(  
+    modifier: Modifier =  Modifier  
+) {  
+    var result by remember { mutableIntStateOf(1) } 
+    val imageResource = when (result) {  
+        1 -> R.drawable.dice_1  
+        2 -> R.drawable.dice_2  
+        3 -> R.drawable.dice_3  
+        4 -> R.drawable.dice_4  
+        5 -> R.drawable.dice_5  
+        else -> R.drawable.dice_6  
+    }  
+    Column(modifier = modifier) {  
+        Image(painter = painterResource(imageResource), contentDescription = result.toString())   
+        Button(onClick = { result = (1..6).random() }) {  
+            Text(text = stringResource(R.string.roll))  
+        }  
+    }  
+}
+```
+这样每次onClick执行，result的值发生变化，就会触发Recomposition，也就是重新调用DiceWithButtonAndImage函数，从而将Image显示出来。
+当然实际并不是完全执行DiceWithButtonAndImage，Android会只执行数据发生变化的逻辑
+这里需要关注的是`mutableIntStateOf`
+#### 2.2.8.1 mutableStateOf
+`mutableIntStateOf`或者`mutableStateOf`创建了一个状态，这样的状态可以被Compos跟踪，这样当它的值修改时，Compose会重新执行相关的Composables.
+相关代码
+```
+@Composable  
+fun EditNumberField(modifier: Modifier = Modifier) {  
+    var amountInput = mutableStateOf("0")  
+    TextField(  
+        value = amountInput.value,  
+        onValueChange = { amountInput.value = it },  
+        modifier = modifier  
+    )  
+  
+}
+```
+这样，当onValueChange执行时， amountInput.value被重新赋值，这就触发了一次Recomposition，EditNumberField会再执行一遍，然而，由于容器的无状态，amountInput再次被初始化为0
+#### 2.2.8.2 状态提升(hoist)
+有时候你需要在composable之间分享变量。
+这个时候原本变量作用域只在其中一个composable的，就需要提取出去外面，让另一个composable也能读取到这个变量
+这个过程就叫做状态提升（`state hosting`）。
+比如说，你有一个输入框的composable
+```
+@Composable  
+fun EditNumberField(modifier: Modifier = Modifier) {  
+    var amountInput by remember{ mutableStateOf("")}  
+    var amount = amountInput.toDoubleOrNull()?:0.0  
+    val tip = calculateTip(amount)  
+    TextField(  
+        value = amountInput,  
+        onValueChange = { amountInput = it },  
+        modifier = modifier,  
+        label = {Text(text = stringResource(R.string.bill_amount))},  
+        singleLine = true,  
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)  
+    )  
+}
+```
+这个composable可以处理用户输入，但是输入后的数据处理没法也不应该也放在EditNumberField。
+所以这个时候就可以考虑把必须的参数抽取出来，变成参数，同时也将该composable变成无状态的
+```
+@Composable  
+fun EditNumberField(modifier: Modifier = Modifier,value: String,onValueChange:(String)->Unit) {  
+    TextField(  
+        value = value,  
+        onValueChange = onValueChange,  
+        modifier = modifier,  
+        label = {Text(text = stringResource(R.string.bill_amount))},  
+        singleLine = true,  
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)  
+    )  
+}
+
+```
+到时在外面就可以这么调用
+```
+var amountInput by remember{ mutableStateOf("")}  
+val amount = amountInput.toDoubleOrNull()?:0.0  
+val tip = calculateTip(amount)
+EditNumberField(modifier = Modifier  
+    .padding(bottom = 32.dp)  
+    .fillMaxWidth(), value = amountInput,{amountInput = it})  
+Text(  
+    text = stringResource(R.string.tip_amount, tip),  
+    style = MaterialTheme.typography.displaySmall  
+)
+```
+> 虽然叫什么state hosting这么高大上，其实就是代码重构罢了，本身并不是什么高级或者独特内容
 
 
 ## 2.3 大小
@@ -584,3 +718,79 @@ GreetingImage(message =  stringResource(R.string.happy_birthday_text), from = st
     <string name="signature_text">From Emma</string>
 </resources>
 ```
+
+在字符串资源里也可以写占位符
+比如
+```
+<string name="tip_amount">Tip Amount: %s</string>
+```
+到时这么调用
+```
+text = stringResource(R.string.tip_amount, "$0.00")
+```
+最后得到的结果是
+```
+Tip Amount: $0.00
+```
+## 2.5 术语介绍
+1. composables：UI组件，它可能是Column，也可能是Row,
+2. Compose: 声明式UI框架，也就是用代码来写UI
+3. Composition: 当composables执行时，生成的UI界面结构
+4. recomposition: 当app里面的state发生变化，Compose用最新的state重新执行相关的composables，这个过程就是recomposition
+# 3 测试
+
+## 3.1 本地测试
+本地测试不涉及UI，它是可以直接运行在PC, 测试代码工作正常与否
+要对一个函数进行本地测试
+1. 确认这个函数是否是公开的，如果是私有的，首先得改为公开，请删除`private` 替换为`internal`(module 内可见)
+2. 写上注解`@VisibleForTesting` 表示该函数的公开只是为了测试方便
+3. 构建测试用例结构，在src文件夹里面新建一个test/java文件夹，然后再新增一个包，包名要和被测试函数包名一致
+4. 新建一个测试类文件，比如说`TipCalculatorTests`
+5. 写测试代码
+```
+@Test  
+fun calculateTip_20PercentNoRoundup(){  
+    val amount = 10.00  
+    val tipPercent = 20.00  
+    val expectedTip = NumberFormat.getCurrencyInstance().format(2)  
+    val actualTip  = calculateTip(amount,tipPercent,false)  
+    assertEquals(expectedTip,actualTip)  
+  
+}
+```
+如上面所示，它就是检测calculateTip的计算结构对不对
+**bugs**
+单元测试报错
+`Caused by: java.lang.ClassNotFoundException: com.example.tiptime.MainActivityKt`
+## 3.2 instrumentation test
+需要运行在手机或者模拟器上，然后模拟用户操作来测试功能
+测试代码结构跟本地测试有点像
+1. 在`src`下面新建文件夹`androidTest/java.`
+2. 在`java`下面新建和应用包一样的包名 比如说`com.example.tiptime`
+3. 在上面测试的包名内新建一个测试类，比如说`TipUITests`
+4. 在类里面创建一个变量
+```
+@get:Rule  
+val composeTestRule = createComposeRule()
+```
+5. 在类里面写测试函数
+```
+@Test  
+fun calculate_20_percent_tip() {  
+    composeTestRule.setContent {  
+        TipTimeTheme() {  
+            TipTimeLayout()  
+        }  
+    }    composeTestRule.onNodeWithText("Bill Amount").performTextInput("10")  
+    composeTestRule.onNodeWithText("Tip Percentage").performTextInput("20")  
+    val expectedTip = NumberFormat.getCurrencyInstance().format(2)  
+    composeTestRule.onNodeWithText("Tip Amount: $expectedTip").assertExists("No node with this text was found")  
+}
+```
+知识点
+1. 看上去跟本地测试代码一样，都是写`@Test`注解,不同的是，这次测试代码是写在`androidTest/java.`的，所以默认就会被认为是`instrumentation test`
+2. 测试代码前面和一般app的正常代码一样，都是要写`setContent`的内容
+3. 不同的是，当写完`setContent`的内容，我们就可以写正式的代码，其中需要注意的
+    - `composeTestRule.onNodeWithText`可以根据文本查找对应的Composable
+    - `performTextInput`: 可以模拟用户输入
+    - `assertExists`: 判断函数接收者对应的`composable`是否存在，首先用预期的文本查找`composbale`,如果程序正常，这个`composable`应该是能找到的，如果找不到就说明程序有Bug
