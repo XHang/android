@@ -106,7 +106,81 @@ Column(modifier = Modifier.padding(33.dp)) {
 }
 ```
 
-### 2.2.4 输入框
+### 2.2.4 LazyColumn
+类似于Column，它也是用于实现垂直布局的，但是Column里面的Chindren是固定的，而LazyColumn的数据则是可扩展的，提供一个数组，再指定一下这个数组每一个元素应该如何展示。
+示例代码如下
+```
+@Composable  
+fun AffirmationList(affirmationList: List<Affirmation>, modifier: Modifier = Modifier) {  
+    LazyColumn(modifier = modifier) {  
+        items(affirmationList) { item ->  //items是专属于LazyColumn内的函数
+            AffirmationCard(  
+                affirmation = item,  
+            )  
+        }  
+    }}
+@Composable  
+fun AffirmationCard(modifier: Modifier = Modifier, affirmation: Affirmation) {  
+    Card(modifier = modifier) {  
+        Column() {  
+            Image(  
+                painter = painterResource(affirmation.imageResourceID),  
+                contentDescription = stringResource(affirmation.stringResourceID),
+            )  
+            Text(  
+                text = stringResource(affirmation.stringResourceID)
+            )  
+        }  
+    }}    
+    
+```
+以上代码只是为了实现一个最简单的LazyColumn，没有任何装饰。
+需要注意的是
+1. LazyColumn的lambdas里面可以调用items函数来指定元素如何布局，这里的items函数算是专属于LazyColumn的函数
+2. 这里的数组内的每一个item，都展示为一个卡片Card，卡片内部是一个垂直排列的Column，里面是图片和文字。
+### 2.2.5 Card
+其实有点像Column，也是垂直布局，不过它自带卡片外观，默认边角就是Round的，也自带颜色（浅灰）。
+使用实例
+```
+Card(modifier = modifier) {  
+    Column {  
+        Image(  
+            painter = painterResource(affirmation.imageResourceId),  
+            contentDescription = stringResource(affirmation.stringResourceId),  
+            modifier = Modifier  
+                .fillMaxWidth()  
+                .height(194.dp),  
+            contentScale = ContentScale.Crop  
+        )  
+        Text(  
+            text = LocalContext.current.getString(affirmation.stringResourceId),  
+            modifier = Modifier.padding(16.dp),  
+            style = MaterialTheme.typography.headlineSmall  
+        )  
+    }  
+}
+```
+### 2.2.6 LazyVerticalGrid
+这个是一个网格类型的瀑布流布局
+用法类似于LazyColumn，但是前者一行只展示一个，这个一行是允许展示多个的。
+代码示例
+```
+LazyVerticalGrid(  
+    columns = GridCells.Fixed(2),  
+    modifier = modifier  
+        .statusBarsPadding()  
+        .fillMaxSize(),  
+    verticalArrangement = Arrangement.spacedBy(8.dp),  
+    horizontalArrangement = Arrangement.spacedBy(8.dp)  
+) {  
+    items(DataSource.topics) { item ->  
+        Topic(item)  
+    }  
+}
+```
+如上所述，这个瀑布列每行展示2个元素，用户可以滑动到下面查看更多元素
+
+### 2.2.7 输入框
 在Compose里，用于输入框的composable是TextField
 代码示例如下
 ```
@@ -129,12 +203,12 @@ TextField还接受其他参数
 1. label： 接受lambda表达式，里面放compsable，就可以在输入框上面显示它的label
 2. singleLine: 默认输入框是允许换行的，指定该参数为true可以把输入框变成单行的
 3. keyboardOptions：指定配套的键盘默认是什么类型
-### 2.2.5 装饰
+### 2.2.8 装饰
 
-#### 2.2.5.1 padding
+#### 2.2.8.1 padding
 
-这个装饰可以修改内边距，也就是容器内容和容器边框之间的距离。
-看上去就好像内容和边框中间填充了一层，所以叫padding
+这个装饰可以修改内边距，也就是当前容器和parent容器之间的距离。
+看上去就好像中间填充了一层，所以叫padding
 使用示例
 
 ```
@@ -164,11 +238,40 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
         )
 ```
 
+**利用padding把app的UI和手机自己的UI隔离开来**
+```
+val layoutDirection = LocalLayoutDirection.current
+Surface(  
+    modifier = Modifier  
+        .fillMaxSize()  
+        .statusBarsPadding()  
+        .padding(  
+            start = WindowInsets.safeDrawing.asPaddingValues()  
+                .calculateStartPadding(layoutDirection),  
+            end = WindowInsets.safeDrawing.asPaddingValues()  
+                .calculateEndPadding(layoutDirection),  
+        )  
+)
+```
+1. `statusBarsPadding` 和手机的状态栏ui隔离开来
+2. 计算屏幕左右可用的app UI,用padding隔离开来
+3. LocalLayoutDirection.current 取当前屏幕方向，一般我们是从左到右读的，有些区域习惯从右到左
+4. 
+#### 2.2.8.2 style
+虽然Text可以分别指定文字的高度，颜色等，但为了样式统一，也可以指定style参数，统一一次性指定文字的高度颜色等。
+代码示例
+```
+Text(  
+    text = stringResource(affirmation.stringResourceID),  
+    modifier = Modifier.padding(16.dp),  
+    style = MaterialTheme.typography.headlineSmall  
+)
+```
+不过`MaterialTheme.typography.headlineSmall`只是规定了文字的大小为小标题而已。
 
 
 
-
-### 2.2.6 布局
+### 2.2.9 布局
 
 UI布局基于`containment`,译为包含关系，意味着component里面可以包含一个或者多个`component`被包含的在术语里被称为`Childred`起到包含作用的那个`component`就被称为`parent`在安卓开发中，有几类的作为`parent`的`component` 比较常见
 
@@ -184,9 +287,9 @@ UI布局基于`containment`,译为包含关系，意味着component里面可以�
 
 而主轴和交叉轴要在具体的容器里，你才知道是哪个
 
-#### 2.2.6.1 Column
+#### 2.2.9.1 Column
 
-##### 2.2.6.1.1 arrangement
+##### 2.2.9.1.1 arrangement
 
 对于Column来说，它的Children是竖直排的，所以竖直方向就是Column的主轴
 
@@ -219,7 +322,7 @@ UI布局基于`containment`,译为包含关系，意味着component里面可以�
 
 2. verticalArrangement = Arrangement.Bottom 放在最低端
 
-##### 2.2.6.1.2 alignment
+##### 2.2.9.1.2 alignment
 
 一旦column决定了Children在垂直轴的位置，接下来的水平轴位置就要靠alignment来决定了。
 
@@ -256,7 +359,7 @@ Column(
    
    
 
-#### 2.2.6.2 Row
+#### 2.2.9.2 Row
 
 既然你已经知道了Column，那么Row就很简单了。
 
@@ -286,7 +389,7 @@ Alignment管交叉轴，也就是竖直怎么排
     }
 ```
 
-#### 2.2.6.3 box
+#### 2.2.9.3 box
 
 box没有什么主轴交叉轴，决定box内children的布局就是它的一个参数contentAlignment
 
@@ -336,8 +439,8 @@ Column (modifier = modifier.padding(8.dp),verticalArrangement  =  Arrangement.Ce
 
 如上，Arrangement.Center参数决定了Column容器的所有Text会居中
 
-#### 2.2.6.4 wrapContentSize
-这个可以指定容器本身应该在Parent容器中如何放置自己
+#### 2.2.9.4 wrapContentSize
+这个可以指定容器大小应当正好能包住容器内容。
 示例
 ```
 Column(
@@ -347,10 +450,21 @@ Column(
 )
 ```
 
-wrapContentSize就会把Column自己放在居中的位置，并收缩到能刚好占满Children内容的大小。
+这个是一个比较经典性的写法，首先是把Parent容器提供的空间全部占满，再把容器空间收缩到能刚好包住内容。然后放在中间。
+
+但是反过来反而是错误的写法
+
+```好孩子不要学
+Column(
+    modifier = Modifier
+        .wrapContentSize(Alignment.Center)
+        .fillMaxSize()
+)
+```
+首先是把容器大小收缩到刚好包住容器，然后又把Parent提供的空间全部占满，这样的话`wrapContentSize(Alignment.Center)`就是无效的，因为最后都是把空间占满
 
 
-### 2.2.7 对齐
+### 2.2.10 对齐
 
 对齐Align也算是跟位置有关，它调整的是Children在垂直方向的
 
@@ -369,7 +483,7 @@ Column (verticalArrangement  =  Arrangement.Center,) {
 
 `textAlign = TextAlign.Center` 和  `align(alignment = Alignment.End)` 决定了文字的布局
 
-### 2.2.8 在容器里保存状态
+### 2.2.11 在容器里保存状态
 从设计上来讲，容器是无状态的，因为它就是一个函数，它存不了任何值。
 但是如果业务需要的话。。。
 比如说Button这个compsable的onClick事件逻辑需要保存上次事件执行的结果。并根据这个结果对UI做一点变动。
@@ -401,7 +515,7 @@ fun DiceWithButtonAndImage(
 这样每次onClick执行，result的值发生变化，就会触发Recomposition，也就是重新调用DiceWithButtonAndImage函数，从而将Image显示出来。
 当然实际并不是完全执行DiceWithButtonAndImage，Android会只执行数据发生变化的逻辑
 这里需要关注的是`mutableIntStateOf`
-#### 2.2.8.1 mutableStateOf
+#### 2.2.11.1 mutableStateOf
 `mutableIntStateOf`或者`mutableStateOf`创建了一个状态，这样的状态可以被Compos跟踪，这样当它的值修改时，Compose会重新执行相关的Composables.
 相关代码
 ```
@@ -417,7 +531,7 @@ fun EditNumberField(modifier: Modifier = Modifier) {
 }
 ```
 这样，当onValueChange执行时， amountInput.value被重新赋值，这就触发了一次Recomposition，EditNumberField会再执行一遍，然而，由于容器的无状态，amountInput再次被初始化为0
-#### 2.2.8.2 状态提升(hoist)
+#### 2.2.11.2 状态提升(hoist)
 有时候你需要在composable之间分享变量。
 这个时候原本变量作用域只在其中一个composable的，就需要提取出去外面，让另一个composable也能读取到这个变量
 这个过程就叫做状态提升（`state hosting`）。
@@ -732,7 +846,210 @@ text = stringResource(R.string.tip_amount, "$0.00")
 ```
 Tip Amount: $0.00
 ```
-## 2.5 术语介绍
+### 2.4.5 尺寸配置文件
+代码里面写死padding(13.dx)似乎不是一个好习惯。
+那么好消息来了，你可以把13dx写在配置文件里面。
+`res/value/dimens.xml`就是专门干这事的
+这个文件的内容示例如下
+```
+<resources>  
+    <dimen name="padding_small">8dp</dimen>  
+    <dimen name="padding_medium">16dp</dimen>  
+    <dimen name="image_size">64dp</dimen>  
+</resources>
+```
+在代码里面是通过`dimensionResource`来引用的，代码示例如下
+```
+modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)))
+```
+## 2.5 主题
+懒得一个个写component的颜色？
+希望UI里面的控件颜色能统一。
+那么试试Theme吧
+### 2.5.1 颜色
+可以用Theme给UI内的控件制定一个统一的颜色
+#### 2.5.1.1 颜色的组成
+在安卓中，颜色是通过十六进制位来表示的
+比如说
+`#FF800080`
+其中
+1. `FF`代表颜色的透明度，FF表示完全不透明，00表示完全透明，可忽略，默认就是FF
+2. 第一个`80`表示红色
+3. 第二个`00`表示绿色
+4. 最后一个`80`表示蓝色
+#### 2.5.1.2 术语
+1. `primary`指向UI那些关键控件的颜色。
+2. `secondary` 指向UI那些不那么突出的控件的颜色。
+3. `tertiary`用于平衡`primary`和`secondary`颜色，或者用于强调
+4. 带`on`的颜色，比如说`on primary`是指以primary颜色为背景色，在其之上的颜色，一般是用于文字，图片，边框等
+#### 2.5.1.3 生成颜色主题
+1. 打开该网站[Material Theme Builder](https://m3.material.io/theme-builder#/custom).
+2. 在这里面，可以选择`Primary`,`Secondary`颜色等，点击后弹出颜色Picker，选择你喜欢的颜色点击应用
+3. 找到Export按钮，点击后下载生成的代码文件，里面包含
+	   - `Color.kt`
+	   - `Theme.kt`
+	   - `Type.kt`
+4. 把这些生成的文件复制到你项目的`ui.theme`文件夹，比如说`app\src\main\java\com\example\woof\ui\theme`
+**一些代码解释**
+生成的文件里面，你可能会看下以下代码
+```
+@Composable  
+fun WoofTheme(  
+    darkTheme: Boolean = isSystemInDarkTheme(),  
+    // Dynamic color is available on Android 12+  
+    dynamicColor: Boolean = false,  
+    content: @Composable () -> Unit  
+) {  
+    val colorScheme = when {  
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {  
+            val context = LocalContext.current  
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)  
+        }  
+  
+        darkTheme -> DarkColors  
+        else -> LightColors  
+    }
+```
+1. `darkTheme`参数 表示是否要应用黑暗主题，默认情况下是自动检测手机的
+2. `dynamicColor`参数表示是否启用动态颜色，如果开启的话，UI的颜色还会随着用户手机设置内的Wallpaper的变化而变化
+### 2.5.2 形状
+UI的component是按照下面三类大小来分类的
+1. small
+2. medium
+3. large
+> 可能后面会再细分，这里就略了
+
+你可以在`\ui\theme\Shape.kt` 分别对不同尺寸的component设定统一的形状。
+如下代码所示
+```
+val Shapes = Shapes(  
+    small = RoundedCornerShape(50.dp),  
+    medium = RoundedCornerShape(bottomStart = 16.dp, topEnd = 16.dp)  
+)
+```
+小控件直接就是变成圆形。
+这里的Shape变量会被Theme代码引用到，比如说
+```
+fun WoofTheme(/* remaining code*/){
+	/* remaining code ....*/
+	MaterialTheme(  
+    colorScheme = colorScheme,  
+    shapes = Shapes,   //used here
+    typography = Typography,  
+    content = content  
+)
+}
+```
+这样shape才会在UI里面生效
+
+不过有些控件可能无法被识别是`small`还是`medium`
+所以你可以手动指定
+```
+Image(  
+    modifier = modifier  
+        .size(dimensionResource(R.dimen.image_size))  
+        .padding(dimensionResource(R.dimen.padding_small))  
+        .clip(MaterialTheme.shapes.small),  // 声明使用small的shape
+    painter = painterResource(dogIcon),  
+    contentScale = ContentScale.Crop,  
+    contentDescription = null  
+)
+```
+不过内置的控件，比如说`Card`就已经是写好是`medium`了，所以你不需要手动指定Card的shape
+自动会生效shape.kt里面的代码
+## 2.6 字体样式
+可以自定义字体格式，大小，是否加粗等细节到文本中
+1. 首先建立字体资源文件夹，在res文件夹下面新增`font` 作为`Android resource directory`
+2. 在字体网站，比如说[https://fonts.google.com/](https://fonts.google.com/).，下载你需要的字体。
+3. 把需要的字体拖到新建的font这个文件夹里面，注意文件名必须是小写，中间用`_`隔开
+4. 在`ui.theme`的`Type.kt`加载你下载的字体文件，示例代码
+```
+val AbrilFatface = FontFamily(Font(R.font.abril_fatface_regular))  
+  
+val Montserrat =  
+    FontFamily(Font(R.font.montserrat_regular), Font(R.font.montserrat_bold, FontWeight.Bold))
+```
+以上加载了三个字体文件，分别是
+- `montserrat_regular.ttf`
+- `montserrat_bold.ttf`
+- `montserrat_regular.ttf`
+值得注意的是，虽然montserrat_bold.ttf是粗体，但是Compose不知道，所以你得声明它是粗体
+`Font(R.font.montserrat_bold, FontWeight.Bold))`
+
+加载字体后，接下来就是把字体分配给不同用途和大小的文字类型了
+如下所示
+```
+val Typography = Typography(  
+    displayLarge = TextStyle(  
+        fontFamily = AbrilFatface,  
+        fontWeight = FontWeight.Normal,  
+        fontSize = 36.sp  
+    ),  
+    displayMedium = TextStyle(  
+        fontFamily = Montserrat,  
+        fontSize = 20.sp,  
+        fontWeight = FontWeight.Bold  
+    ),  
+    labelSmall = TextStyle(  
+        fontFamily = Montserrat,  
+        fontSize = 14.sp,  
+        fontWeight = FontWeight.Bold  
+    ),  
+    bodyLarge = TextStyle(  
+        fontFamily = Montserrat,  
+        fontSize = 14.sp,  
+        fontWeight = FontWeight.Normal  
+    )  
+)
+```
+值得注意的是，Typography变量也被Theme里面代码引用到，所以才能对UI里面生效
+```
+MaterialTheme(  
+        colorScheme = colorScheme,  
+        shapes = Shapes,  
+        typography = Typography,  
+        content = content  
+    )  
+}
+```
+
+最后一步，就是在代码里面指定Text是哪种类型，从而生效对应的字体
+示例代码
+```
+Text(  
+    text = stringResource(dogName),  
+    style = MaterialTheme.typography.displayMedium,  
+    modifier = Modifier.padding(top = dimensionResource(R.dimen.padding_small))  
+)  
+Text(  
+    text = stringResource(R.string.years_old, dogAge),  
+    style = MaterialTheme.typography.bodyLarge  
+)
+```
+
+### 2.6.1 应用主题
+确定三个`Color.kt`,`Theme.kt`,`Type.kt`文件没问题后，可以在`MainActivity.kt`的`setContent` 应用该主题
+```
+class MainActivity : ComponentActivity() {  
+    override fun onCreate(savedInstanceState: Bundle?) {  
+        super.onCreate(savedInstanceState)  
+        setContent {  
+            WoofTheme {  // used here
+                // A surface container using the 'background' color from the theme 
+                Surface(  
+                    modifier = Modifier.fillMaxSize()  
+                ) {  
+                    WoofApp()  
+                }  
+            }        }    }  
+}
+
+```
+
+这样APP内的按钮，输入框的颜色都由这个Theme来决定，当然你可以手动在代码里面指定color
+
+
+## 2.7 术语介绍
 1. composables：UI组件，它可能是Column，也可能是Row,
 2. Compose: 声明式UI框架，也就是用代码来写UI
 3. Composition: 当composables执行时，生成的UI界面结构
@@ -794,3 +1111,61 @@ fun calculate_20_percent_tip() {
     - `composeTestRule.onNodeWithText`可以根据文本查找对应的Composable
     - `performTextInput`: 可以模拟用户输入
     - `assertExists`: 判断函数接收者对应的`composable`是否存在，首先用预期的文本查找`composbale`,如果程序正常，这个`composable`应该是能找到的，如果找不到就说明程序有Bug
+# 4 图标
+谈谈app的图标
+因为安卓设备的屏幕大小不一，屏幕密度的区别也不相同，所以你需要为不同屏幕密度准备不同的app图标
+**图标存放位置**
+`app\src\main\res\mipmap-xxx`
+1. `xxx`就是标识符，表示几种屏幕密度，可选的是
+   - `mdpi` - resources for medium-density screens (~160 dpi)
+   - `hdpi` - resources for high-density screens (~240 dpi)
+   - `xhdpi` - resources for extra-high-density screens (~320 dpi)
+   - `xxhdpi` - resources for extra-extra-high-density screens (~480 dpi)
+   - `xxxhdpi` - resources for extra-extra-extra-high-density screens (~640 dpi)
+   - `nodpi` - resources that are not meant to be scaled, regardless of the screen's pixel density
+   - `anydpi` - resources that scale to any density
+不过手机厂商未必会规定的生产这些标准尺寸的屏幕，可能会比这里面的表大一点或者小一点，安卓会自动选择接近的尺寸然后缩放的
+一般来说，这些文件夹都包含两种图标
+1.  `ic_launcher.webp` 方形图标
+2. `ic_launcher_round.webp` 圆形图标
+**自适配图标**
+
+从安卓8开始，也就是API26, 安卓就开始支持自适配图标。
+这意味着你的app图标可以拆成两部分
+1. `Foreground`,也就是这个图标最主要的部分()
+![前景图](<pic/Foreground .PNG>)
+2. Background，也就是这个图标的背景部分
+![背景图](pic/Background.PNG)
+安卓通过将这两个元素整合，从而生成app的图标。
+![前景图](<pic/icon.PNG>)
+整合的描述放在
+`\app\src\main\res\mipmap-anydpi-v26`
+> v-26表示只当API版本等于或者高于26时才会启用
+
+注意Foreground和Background有要求
+1. 必须是108 dpi x 108 dpi
+
+里面的文件示例如下
+
+```
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">  
+    <background android:drawable="@drawable/ic_launcher_background"/>  
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>  
+    <monochrome android:drawable="@drawable/ic_launcher_foreground" />  
+</adaptive-icon>
+```
+
+**安全区**
+icon可能会被安卓系统裁剪，而处在安全区内的就不会被裁剪。
+一般来说，这个安全区的范围是一个圆形，直径是 66 dpi，在Foreground里。
+
+**制作自己的图标**
+1. 假设你的项目是新的，res下面没有minmap相关的文件夹，drawable也没有`ic_launcher_background`之类的文件
+2. 保证你已经有了Foreground和Background文件
+3. 点击资源管理器，选择导入`Image Assert`
+4. 在**Foreground Layer**和**Background Layer**的path里面选择好对应的文件
+5. 调整Resize的bar，直到图标有用的内容都在安全区内
+6. 保持其他不变
+   - **Icon Type:** Launcher Icons (Adaptive and Legacy)
+   - **Name:** `ic_launcher`
+1. 后面都是点击下一步，直接生成minmap相关的文件夹，drawable也有`ic_launcher_background`之类的文件了
