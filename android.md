@@ -21,7 +21,6 @@
 ## 2.1 注解
 
 ### 2.1.1 @Composable
-
 如果函数上面有`@Composable`,说明这个函数是被Jetpack Compose使用专门用来生成UI的
 特点
 
@@ -138,6 +137,7 @@ fun AffirmationCard(modifier: Modifier = Modifier, affirmation: Affirmation) {
 需要注意的是
 1. LazyColumn的lambdas里面可以调用items函数来指定元素如何布局，这里的items函数算是专属于LazyColumn的函数
 2. 这里的数组内的每一个item，都展示为一个卡片Card，卡片内部是一个垂直排列的Column，里面是图片和文字。
+3.  LazyColumn的verticalArrangement可以指定每一个元素之间的布局。比如说`Arrangement.spacedBy(10.dp)`就是每一个元素之间间隔10单位
 ### 2.2.5 Card
 其实有点像Column，也是垂直布局，不过它自带卡片外观，默认边角就是Round的，也自带颜色（浅灰）。
 使用实例
@@ -179,8 +179,24 @@ LazyVerticalGrid(
 }
 ```
 如上所述，这个瀑布列每行展示2个元素，用户可以滑动到下面查看更多元素
+### 2.2.7 可点击图标
+通过`IconButton`实现，代码如下
+```
+IconButton(onClick = onClick, modifier = modifier) {  
+    Icon(  
+        imageVector =  Icons.Filled.ExpandLess,  
+        contentDescription = null,  
+        tint = MaterialTheme.colorScheme.secondary  
+    )  
+}
+```
+1. `Icons.Filled.ExpandLess`是展示更少的图标
+图标的导入可能需要依赖，如果没有的话需要导入
+```
+implementation("androidx.compose.material:material-icons-extended")
+```
 
-### 2.2.7 输入框
+### 2.2.8 输入框
 在Compose里，用于输入框的composable是TextField
 代码示例如下
 ```
@@ -203,9 +219,72 @@ TextField还接受其他参数
 1. label： 接受lambda表达式，里面放compsable，就可以在输入框上面显示它的label
 2. singleLine: 默认输入框是允许换行的，指定该参数为true可以把输入框变成单行的
 3. keyboardOptions：指定配套的键盘默认是什么类型
-### 2.2.8 装饰
+### 2.2.9 scaffold
+这个容器允许接受一些composable作为参数，用于
+1. `topBar`: 就是一个bar，显示在最上方，让你的app风格牛逼起来
+2. ,`bottomBar`： 同上，但是位置是下
+3. `floatingActionButton`：一个游荡在右下角的按钮，用于给关键APP搞些操作
+最后它的lambdas表达式接受一个`PaddingValues` 参数，你应该把他引到到你APP的顶级容器中。
+代码示例
+```
+@Composable
+fun ScaffoldExample() {
+    var presses by remember { mutableIntStateOf(0) }
 
-#### 2.2.8.1 padding
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                colors = topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                ),
+                title = {
+                    Text("Top app bar")
+                }
+            )
+        },
+        bottomBar = { ....},
+        floatingActionButton = {....}
+    ) { innerPadding ->  
+    LazyColumn(contentPadding = innerPadding) { 
+		    ...
+    }}
+}
+```
+1. 其中innerPadding是Scaffold提前帮你计算后的，去掉TopAppBar等UI占用的空间后，留给LazyColumn的空间
+2. contentPadding控制了LazyColumn显示内容的padding，而modifier.padding修改的是整个LazyColumn的padding
+#### 2.2.9.1 术语解释
+##### 2.2.9.1.1 **Edge to Edge**
+在安卓14（api<=34）, APP的UI默认不会绘制到系统UI的区域里，比如说状态栏，以及屏幕上方的那个前置摄像头区域。
+那么反过来，在安卓15以及之上，app UI就可以绘制到系统UI区域，但是是位于系统UI下方，这种方式就叫`Edge to Edge`
+虽然这样带来了无缝的用户体验，但是有些UI是不能展示在系统UI下方的，你需要做点处理
+##### 2.2.9.1.2 **inset**
+用于描述UI的大小以及位置·
+它有四个方向的尺寸维度，top, left, right, and bottom，描述这个UI距离手机屏幕边缘多远
+> 其实严格叫法是app's windows, 当app是全屏显示时，约等于手机屏幕吧
+
+举例
+`systemBars` 像素尺寸为：
+- **`top` = `96px`**：从窗口最顶部往下 `96px` 的区域被顶部 **Status bar**（状态栏，显示时间、通知图标等）占用。
+- **`left` = `0px`**：窗口左边没有系统栏延伸进来。
+- **`right` = `0px`**：窗口右边没有系统栏延伸进来。
+- **`bottom` = `72px`**：从窗口最底部往上 `72px` 的区域被底部 **Navigation bar**（导航栏/手势条）占用。
+理论上，每一个系统UI都有自己的Inset,所以你会有这些鬼东西
+- [`WindowInsets.statusBars`](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/package-summary#\(androidx.compose.foundation.layout.WindowInsets.Companion\).statusBars\(\))：就是手机顶部显示电量信号等的状态栏
+- [`WindowInsets.navigationBars`](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/package-summary#\(androidx.compose.foundation.layout.WindowInsets.Companion\).navigationBars\(\))：就是手机下面的导航虚拟键，用于退回，或者返回主菜单等
+- and so on
+太多了，你肯定不想一个个写，所以安卓那边总结成下面这3个inset
+1. [`WindowInsets.safeDrawing`](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/package-summary#\(androidx.compose.foundation.layout.WindowInsets.Companion\).safeDrawing\(\)): 保护app的UI不会被系统UI所覆盖
+2. [`WindowInsets.safeGestures`](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/package-summary#\(androidx.compose.foundation.layout.WindowInsets.Companion\).safeGestures\(\))：暂时鬼知道是什么
+3. [`WindowInsets.safeContent`](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/package-summary#\(androidx.compose.foundation.layout.WindowInsets.Companion\).safeContent\(\))：等于WindowInsets.safeDrawing+WindowInsets.safeGestures
+
+
+
+
+
+### 2.2.10 装饰
+
+#### 2.2.10.1 padding
 
 这个装饰可以修改内边距，也就是当前容器和parent容器之间的距离。
 看上去就好像中间填充了一层，所以叫padding
@@ -257,7 +336,7 @@ Surface(
 2. 计算屏幕左右可用的app UI,用padding隔离开来
 3. LocalLayoutDirection.current 取当前屏幕方向，一般我们是从左到右读的，有些区域习惯从右到左
 4. 
-#### 2.2.8.2 style
+#### 2.2.10.2 style
 虽然Text可以分别指定文字的高度，颜色等，但为了样式统一，也可以指定style参数，统一一次性指定文字的高度颜色等。
 代码示例
 ```
@@ -271,7 +350,7 @@ Text(
 
 
 
-### 2.2.9 布局
+### 2.2.11 布局
 
 UI布局基于`containment`,译为包含关系，意味着component里面可以包含一个或者多个`component`被包含的在术语里被称为`Childred`起到包含作用的那个`component`就被称为`parent`在安卓开发中，有几类的作为`parent`的`component` 比较常见
 
@@ -287,9 +366,9 @@ UI布局基于`containment`,译为包含关系，意味着component里面可以�
 
 而主轴和交叉轴要在具体的容器里，你才知道是哪个
 
-#### 2.2.9.1 Column
+#### 2.2.11.1 Column
 
-##### 2.2.9.1.1 arrangement
+##### 2.2.11.1.1 arrangement
 
 对于Column来说，它的Children是竖直排的，所以竖直方向就是Column的主轴
 
@@ -322,7 +401,7 @@ UI布局基于`containment`,译为包含关系，意味着component里面可以�
 
 2. verticalArrangement = Arrangement.Bottom 放在最低端
 
-##### 2.2.9.1.2 alignment
+##### 2.2.11.1.2 alignment
 
 一旦column决定了Children在垂直轴的位置，接下来的水平轴位置就要靠alignment来决定了。
 
@@ -359,7 +438,7 @@ Column(
    
    
 
-#### 2.2.9.2 Row
+#### 2.2.11.2 Row
 
 既然你已经知道了Column，那么Row就很简单了。
 
@@ -389,7 +468,7 @@ Alignment管交叉轴，也就是竖直怎么排
     }
 ```
 
-#### 2.2.9.3 box
+#### 2.2.11.3 box
 
 box没有什么主轴交叉轴，决定box内children的布局就是它的一个参数contentAlignment
 
@@ -439,7 +518,7 @@ Column (modifier = modifier.padding(8.dp),verticalArrangement  =  Arrangement.Ce
 
 如上，Arrangement.Center参数决定了Column容器的所有Text会居中
 
-#### 2.2.9.4 wrapContentSize
+#### 2.2.11.4 wrapContentSize
 这个可以指定容器大小应当正好能包住容器内容。
 示例
 ```
@@ -464,7 +543,7 @@ Column(
 首先是把容器大小收缩到刚好包住容器，然后又把Parent提供的空间全部占满，这样的话`wrapContentSize(Alignment.Center)`就是无效的，因为最后都是把空间占满
 
 
-### 2.2.10 对齐
+### 2.2.12 对齐
 
 对齐Align也算是跟位置有关，它调整的是Children在垂直方向的
 
@@ -483,7 +562,7 @@ Column (verticalArrangement  =  Arrangement.Center,) {
 
 `textAlign = TextAlign.Center` 和  `align(alignment = Alignment.End)` 决定了文字的布局
 
-### 2.2.11 在容器里保存状态
+### 2.2.13 在容器里保存状态
 从设计上来讲，容器是无状态的，因为它就是一个函数，它存不了任何值。
 但是如果业务需要的话。。。
 比如说Button这个compsable的onClick事件逻辑需要保存上次事件执行的结果。并根据这个结果对UI做一点变动。
@@ -515,7 +594,7 @@ fun DiceWithButtonAndImage(
 这样每次onClick执行，result的值发生变化，就会触发Recomposition，也就是重新调用DiceWithButtonAndImage函数，从而将Image显示出来。
 当然实际并不是完全执行DiceWithButtonAndImage，Android会只执行数据发生变化的逻辑
 这里需要关注的是`mutableIntStateOf`
-#### 2.2.11.1 mutableStateOf
+#### 2.2.13.1 mutableStateOf
 `mutableIntStateOf`或者`mutableStateOf`创建了一个状态，这样的状态可以被Compos跟踪，这样当它的值修改时，Compose会重新执行相关的Composables.
 相关代码
 ```
@@ -531,7 +610,7 @@ fun EditNumberField(modifier: Modifier = Modifier) {
 }
 ```
 这样，当onValueChange执行时， amountInput.value被重新赋值，这就触发了一次Recomposition，EditNumberField会再执行一遍，然而，由于容器的无状态，amountInput再次被初始化为0
-#### 2.2.11.2 状态提升(hoist)
+#### 2.2.13.2 状态提升(hoist)
 有时候你需要在composable之间分享变量。
 这个时候原本变量作用域只在其中一个composable的，就需要提取出去外面，让另一个composable也能读取到这个变量
 这个过程就叫做状态提升（`state hosting`）。
@@ -676,6 +755,26 @@ Row(modifier = modifier,
 ```
 
 这个Row里面有两个composable子容器，对应的weight都是1，也就是说parent给子容器分配的宽度都是均等的。
+**黑魔法：使用weight来对齐原生**
+假设你有单行的瀑布列，每行的最左边塞了一些UI去显示，还有一个小UI你想把它放在最右边，从而实现每行的这个小UI向最右边对齐。
+那么你可以在左边的UI和目标UI中间塞一个Spacer，weight设置为1.
+代码示例
+```
+Row(  
+    modifier = Modifier  
+        ....
+) {  
+    DogIcon(dog.imageResourceId)  
+    DogInformation(dog.name, dog.age)  
+    Spacer(modifier = Modifier.weight(1f)) // Take a look at here
+    DogItemButton(  
+        ...
+    )  
+}
+```
+因为weight的本质是，先计算没设置weight的UI控件的大小（一般它们只占用必要的大小）
+再把剩余的空间分配给有设置weight的控件
+因为只有Spacer设置了weight，所以它占满所有空余空间，这样就把DogItemButton挤到了最右边，实现了对齐
 
 #### 2.3.2.3 fillMaxHeight
 
@@ -697,6 +796,11 @@ Row(modifier = modifier,
 
 其实原因是row给children分配的是宽度，没指定分配高度，在row执行域里面，可以用modifier调用fillMaxHeight/fillMaxWidth来让那部分没指定的，全部占用掉
 
+### 2.3.3 size 和sizeIn
+很多容器的modifier都支持size和和sizeIn函数来指定容器大小。
+但这里两个函数是有区别的
+1. `size`：固定大小就是这么多，如果容器内容比较多的话，部分内容无法完全显示
+2. `sizeIn`：弹性设置最大和最小高度和宽度，这样如果内容不够显示，会自动扩充容量，如果内容很少，则强制大小为`minHeight`和`minWidth`,这样在外观看来就比较统一。
 
 
 
@@ -726,6 +830,7 @@ val image = painterResource(R.drawable.androidparty)
 1. drawable就是res文件下面的子文件夹
 
 2. androidparty就是对于的图片文件名 
+
 
 ### 2.4.3 图片
 
@@ -862,13 +967,25 @@ Tip Amount: $0.00
 ```
 modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)))
 ```
-## 2.5 主题
+## 2.5 和数据类联动
+```
+data class Dog(  
+    @param:DrawableRes val imageResourceId: Int,  
+    @param:StringRes val name: Int,  
+    val age: Int,  
+    @param:StringRes val hobbies: Int  
+)
+```
+对字段进行资源类注解可以让编译器获知这个字段应该是属于哪个资源ID。
+当你对某个字段设置了不属于它的资源ID，编译器会报错。
+
+## 2.6 主题
 懒得一个个写component的颜色？
 希望UI里面的控件颜色能统一。
 那么试试Theme吧
-### 2.5.1 颜色
+### 2.6.1 颜色
 可以用Theme给UI内的控件制定一个统一的颜色
-#### 2.5.1.1 颜色的组成
+#### 2.6.1.1 颜色的组成
 在安卓中，颜色是通过十六进制位来表示的
 比如说
 `#FF800080`
@@ -877,12 +994,12 @@ modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)))
 2. 第一个`80`表示红色
 3. 第二个`00`表示绿色
 4. 最后一个`80`表示蓝色
-#### 2.5.1.2 术语
+#### 2.6.1.2 术语
 1. `primary`指向UI那些关键控件的颜色。
 2. `secondary` 指向UI那些不那么突出的控件的颜色。
 3. `tertiary`用于平衡`primary`和`secondary`颜色，或者用于强调
 4. 带`on`的颜色，比如说`on primary`是指以primary颜色为背景色，在其之上的颜色，一般是用于文字，图片，边框等
-#### 2.5.1.3 生成颜色主题
+#### 2.6.1.3 生成颜色主题
 1. 打开该网站[Material Theme Builder](https://m3.material.io/theme-builder#/custom).
 2. 在这里面，可以选择`Primary`,`Secondary`颜色等，点击后弹出颜色Picker，选择你喜欢的颜色点击应用
 3. 找到Export按钮，点击后下载生成的代码文件，里面包含
@@ -912,7 +1029,7 @@ fun WoofTheme(
 ```
 1. `darkTheme`参数 表示是否要应用黑暗主题，默认情况下是自动检测手机的
 2. `dynamicColor`参数表示是否启用动态颜色，如果开启的话，UI的颜色还会随着用户手机设置内的Wallpaper的变化而变化
-### 2.5.2 形状
+### 2.6.2 形状
 UI的component是按照下面三类大小来分类的
 1. small
 2. medium
@@ -957,7 +1074,27 @@ Image(
 ```
 不过内置的控件，比如说`Card`就已经是写好是`medium`了，所以你不需要手动指定Card的shape
 自动会生效shape.kt里面的代码
-## 2.6 字体样式
+### 2.6.3 应用主题
+确定三个`Color.kt`,`Theme.kt`,`Type.kt`文件没问题后，可以在`MainActivity.kt`的`setContent` 应用该主题
+```
+class MainActivity : ComponentActivity() {  
+    override fun onCreate(savedInstanceState: Bundle?) {  
+        super.onCreate(savedInstanceState)  
+        setContent {  
+            WoofTheme {  // used here
+                // A surface container using the 'background' color from the theme 
+                Surface(  
+                    modifier = Modifier.fillMaxSize()  
+                ) {  
+                    WoofApp()  
+                }  
+            }        }    }  
+}
+
+```
+
+这样APP内的按钮，输入框的颜色都由这个Theme来决定，当然你可以手动在代码里面指定color
+## 2.7 字体样式
 可以自定义字体格式，大小，是否加粗等细节到文本中
 1. 首先建立字体资源文件夹，在res文件夹下面新增`font` 作为`Android resource directory`
 2. 在字体网站，比如说[https://fonts.google.com/](https://fonts.google.com/).，下载你需要的字体。
@@ -1027,29 +1164,106 @@ Text(
 )
 ```
 
-### 2.6.1 应用主题
-确定三个`Color.kt`,`Theme.kt`,`Type.kt`文件没问题后，可以在`MainActivity.kt`的`setContent` 应用该主题
+
+## 2.8 动画
+### 2.8.1 折叠动画
+就是常见的点击向下箭头，展开更多信息，只不过展开是动画。
+实现起来90%的代码跟动画都没关系。
+基本上就是
+1. 想象展开时的UI是这么样的，把需要展开的内容放在合适的空间
+2. 用remember状态位去记录这个UI应该是隐藏的还是展开的，用`IF`来决定UI是隐藏还是显示
+3. 状态位用一个类按钮控件去触发状态，用户点击与否来改写这个状态位
+4. 最后修改上级容器的modifier，由于UI隐藏或者展示，上级容器的大小会随之改变，通过`animateContentSize`来动画这个改变过程
+伪代码如下
 ```
-class MainActivity : ComponentActivity() {  
-    override fun onCreate(savedInstanceState: Bundle?) {  
-        super.onCreate(savedInstanceState)  
-        setContent {  
-            WoofTheme {  // used here
-                // A surface container using the 'background' color from the theme 
-                Surface(  
-                    modifier = Modifier.fillMaxSize()  
-                ) {  
-                    WoofApp()  
-                }  
-            }        }    }  
+{  
+    Column(  
+        modifier = Modifier.animateContentSize(  
+            animationSpec = spring(  
+                dampingRatio = Spring.DampingRatioNoBouncy,  
+                stiffness = Spring.StiffnessMedium  
+            )  
+        )  
+    ) {  
+        Row() {  
+            ...content...
+            DogItemButton(  
+                expanded = expanded,  
+                onClick = { expanded = !expanded },  
+                modifier = Modifier  
+            )  
+        }  
+        if (expanded) {  
+            DogHobby(  
+                dog.hobbies, modifier = Modifier.padding()  
+            )  
+        }  
+    }  
 }
-
+@Composable  
+fun DogItemButton(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {  
+    IconButton(onClick = onClick, modifier = modifier) {  
+        Icon(  
+            imageVector = if (expanded) Icons.Filled.ExpandLess  
+            else Icons.Filled.ExpandMore,  
+            contentDescription = null,  
+        )  
+    }  
+}
+@Composable  
+@Composable  
+fun DogHobby(hobbyID: Int, modifier: Modifier = Modifier) {  
+    Column(modifier = modifier) {  
+        Text("content")  
+    }  
+}
 ```
+其中动画的代码是
+```
+modifier = Modifier.animateContentSize(  
+    animationSpec = spring(  
+        dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium  
+    )  
+)
+```
+1. dampingRatio：指定展开和收回时是否需要弹跳动画，就像弹簧一样
+2. stiffness：就像弹簧的软和硬，当弹簧比较硬时，收缩过程会很快，这个就是指定这个速度的
+### 2.8.2 渐变动画
+就以颜色的渐变为例子
+> 但其实它能做到的不止是颜色
 
-这样APP内的按钮，输入框的颜色都由这个Theme来决定，当然你可以手动在代码里面指定color
+当收缩时，对应的item颜色变成其他的颜色，而展开的，就变成另外的颜色
+要做到这一点
+1. 用`animateColorAsState`委托来声明一个目标颜色，就是要变成哪个颜色
+2. 把这个颜色赋值给目然容器背景颜色，也就是modifier的`.background(color)`
+伪代码
+```
+val color by animateColorAsState(  
+    targetValue = if (expanded)  
+        MaterialTheme.colorScheme.tertiaryContainer  
+    else MaterialTheme.colorScheme.primaryContainer,  
+)
+Column(  
+    modifier = Modifier.background(color)  
+)
+```
+这过程可能看不出动画效果，你可以延迟这个变化过程
+```
+val color by animateColorAsState(
+    targetValue = if (expanded)
+        MaterialTheme.colorScheme.tertiaryContainer
+    else
+        MaterialTheme.colorScheme.primaryContainer,
+    animationSpec = tween(
+        durationMillis = 5000  //5 秒颜色才变化
+    )
+)
+```
+color的渐变颜色读取是通过一个类委托实现的，这就是委托的好处撒
 
 
-## 2.7 术语介绍
+
+## 2.9 术语介绍
 1. composables：UI组件，它可能是Column，也可能是Row,
 2. Compose: 声明式UI框架，也就是用代码来写UI
 3. Composition: 当composables执行时，生成的UI界面结构
@@ -1111,6 +1325,34 @@ fun calculate_20_percent_tip() {
     - `composeTestRule.onNodeWithText`可以根据文本查找对应的Composable
     - `performTextInput`: 可以模拟用户输入
     - `assertExists`: 判断函数接收者对应的`composable`是否存在，首先用预期的文本查找`composbale`,如果程序正常，这个`composable`应该是能找到的，如果找不到就说明程序有Bug
+# 概念
+## Activity的生命周期
+Activity的生命周期指的是Activity从创建到死亡（安卓回收这个Activity的资源）的周期
+不像动植物的生命周期，你只能走一个方向。
+Activity生命周期不归DNA管，它可以在不同生命周期的节点上**反复横跳**。
+那么它有哪些节点呢？
+![前景图](<pic/2678d691f608762a_960.png>)
+不同生命周期节点的切换安卓系统会回调不同的接口，比如上图的`onCreate`
+注意
+1. onCreate只在Activity创建时，执行一遍
+2. Started是Activity已经在屏幕上了，但是用户还不能与之交互
+3. Resume才是用户真正能交互的阶段
+> Activity创建后就会正常的进入Resume阶段，但其实并没有什么可以Resume的
+
+4. 如果Active启动了，然后用户退回到主菜单，然后又返回Activity，那么onStart会再调一遍
+5. `onRestart()`不会在每次Created到Started切换都会调，实际上，它只有在onStop调用后，Activity又恢复时才调用
+
+## 日志
+可以在安卓APP里面写日志，然后通过Logcat那边看输出。
+一个通用的实践是，在Activity.kt的类上面写常量
+`private const val TAG = "MainActivity"`
+然后在你需要写日志的地方
+`Log.d(TAG,"onStart Called")`
+这样在Logcat的过滤框里，就可以用
+`package:mine tag=:MainActivity`
+来筛选对应的日志了
+
+
 # 4 图标
 谈谈app的图标
 因为安卓设备的屏幕大小不一，屏幕密度的区别也不相同，所以你需要为不同屏幕密度准备不同的app图标
