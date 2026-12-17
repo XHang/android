@@ -1352,6 +1352,13 @@ Activity生命周期不归DNA管，它可以在不同生命周期的节点上**�
 `package:mine tag=:MainActivity`
 来筛选对应的日志了
 
+Log里面用后面的.{letter}来表示日志等级
+1. d: debug 日期
+2. e: errors
+3. v: 详细的日期
+4. w: 警告
+5. i: 一般性信息
+
 
 # 4 图标
 谈谈app的图标
