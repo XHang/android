@@ -219,6 +219,9 @@ TextField还接受其他参数
 1. label： 接受lambda表达式，里面放compsable，就可以在输入框上面显示它的label
 2. singleLine: 默认输入框是允许换行的，指定该参数为true可以把输入框变成单行的
 3. keyboardOptions：指定配套的键盘默认是什么类型
+
+**带边框的输入框**
+OutlinedTextField
 ### 2.2.9 scaffold
 这个容器允许接受一些composable作为参数，用于
 1. `topBar`: 就是一个bar，显示在最上方，让你的app风格牛逼起来
@@ -594,6 +597,8 @@ fun DiceWithButtonAndImage(
 这样每次onClick执行，result的值发生变化，就会触发Recomposition，也就是重新调用DiceWithButtonAndImage函数，从而将Image显示出来。
 当然实际并不是完全执行DiceWithButtonAndImage，Android会只执行数据发生变化的逻辑
 这里需要关注的是`mutableIntStateOf`
+
+
 #### 2.2.13.1 mutableStateOf
 `mutableIntStateOf`或者`mutableStateOf`创建了一个状态，这样的状态可以被Compos跟踪，这样当它的值修改时，Compose会重新执行相关的Composables.
 相关代码
@@ -610,7 +615,17 @@ fun EditNumberField(modifier: Modifier = Modifier) {
 }
 ```
 这样，当onValueChange执行时， amountInput.value被重新赋值，这就触发了一次Recomposition，EditNumberField会再执行一遍，然而，由于容器的无状态，amountInput再次被初始化为0
-#### 2.2.13.2 状态提升(hoist)
+#### 2.2.13.2 rememberSaveable
+一般的remember委托类只能记住在`recompositions`过程中的状态。
+当Activity被销毁再重建的时候，被remember的状态会丢失。
+所以这个时候就可以切换使用`rememberSaveable`,使用方式和`remember`一样。
+代码示例
+```
+var revenue by rememberSaveable { mutableStateOf(0) }
+```
+当然这样做会加性能开销
+
+#### 2.2.13.3 状态提升(hoist)
 有时候你需要在composable之间分享变量。
 这个时候原本变量作用域只在其中一个composable的，就需要提取出去外面，让另一个composable也能读取到这个变量
 这个过程就叫做状态提升（`state hosting`）。
@@ -661,7 +676,6 @@ Text(
 )
 ```
 > 虽然叫什么state hosting这么高大上，其实就是代码重构罢了，本身并不是什么高级或者独特内容
-
 
 ## 2.3 大小
 
@@ -1268,6 +1282,54 @@ color的渐变颜色读取是通过一个类委托实现的，这就是委托的
 2. Compose: 声明式UI框架，也就是用代码来写UI
 3. Composition: 当composables执行时，生成的UI界面结构
 4. recomposition: 当app里面的state发生变化，Compose用最新的state重新执行相关的composables，这个过程就是recomposition
+
+# app的架构
+一般推荐app的架构是
+1. UI层：负责展示，和安卓API强依赖
+2. 数据层：负责数据存储加载等，不应该和安卓API强依赖
+UI层和数据层之间需要单向通信
+
+3. UI层<-------数据层(拿数据展示)。
+4. 数据层<----UI层(接受指令)
+具体在代码层面上，是这样的
+- `MainActivity.kt`:  主要放跟Activity有关的代码
+- UI包：主要放Composable函数
+## UI层
+UI层又可以细分下去
+1. UI elements: 渲染数据到屏幕上(accept data and expose events)
+2. State holder: 存储UI数据，把数据暴露给UI，处理APP逻辑。一个常见的State holder 就是`viewModel`
+所以UI=UI elements+ UI state
+建议UI的state设置为不可变，这样连写都不行，自然不会有并发问题。
+当然除非数据的来源就是UI
+### `viewModel`
+有remember和MutableState的存在，为什么还需要viewModel?
+因为`remember和MutableState`和UI代码强耦合，没法把UI和数据分离开来。
+所以`viewModel`横空出世
+`viewModel`的功能
+1. 可接受UI生成的事件，如点击时间
+2. 可暴露出数据给UI使用
+
+引入步骤
+1. 加依赖`implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.1")`
+2. 在UI包里面新加类，继承自viewModel
+```
+class GameViewModel : ViewModel() {
+}
+```
+
+3. 添加数据类用于存储UI状态,for example
+```
+data class GameUiState(
+   val currentScrambledWord: String = ""
+)
+```
+4. GameViewModel添加UI状态的观察属性
+```
+private val _uiState = MutableStateFlow(GameUiState())
+```
+特别说明的是，StateFlow是一个存储数据的容器，但是这个容器是可被观察的，当该容器的`value`属性发生变动时，它就会发送信号给UI工作流通知UI使其进行Ui更新。
+
+
 # 3 测试
 
 ## 3.1 本地测试
@@ -1325,24 +1387,43 @@ fun calculate_20_percent_tip() {
     - `composeTestRule.onNodeWithText`可以根据文本查找对应的Composable
     - `performTextInput`: 可以模拟用户输入
     - `assertExists`: 判断函数接收者对应的`composable`是否存在，首先用预期的文本查找`composbale`,如果程序正常，这个`composable`应该是能找到的，如果找不到就说明程序有Bug
-# 概念
-## Activity的生命周期
+# 4 概念
+## 4.1 Activity的生命周期
 Activity的生命周期指的是Activity从创建到死亡（安卓回收这个Activity的资源）的周期
 不像动植物的生命周期，你只能走一个方向。
 Activity生命周期不归DNA管，它可以在不同生命周期的节点上**反复横跳**。
 那么它有哪些节点呢？
-![前景图](<pic/2678d691f608762a_960.png>)
-不同生命周期节点的切换安卓系统会回调不同的接口，比如上图的`onCreate`
+![前景图|362](<pic/2678d691f608762a_960.png>)
 注意
-1. onCreate只在Activity创建时，执行一遍
-2. Started是Activity已经在屏幕上了，但是用户还不能与之交互
-3. Resume才是用户真正能交互的阶段
+1. Started是Activity已经在屏幕上了，但是用户还不能与之交互
+2. Resume才是用户真正能交互的阶段
 > Activity创建后就会正常的进入Resume阶段，但其实并没有什么可以Resume的
 
-4. 如果Active启动了，然后用户退回到主菜单，然后又返回Activity，那么onStart会再调一遍
-5. `onRestart()`不会在每次Created到Started切换都会调，实际上，它只有在onStop调用后，Activity又恢复时才调用
+3. Destroy意味Activity已经可能被终止，其原因可能多样，包括
+   - 长时间Activity在后台，被安卓系统以节电为由斩杀
+   - Activity代码里面写了自杀代码`finish()`并执行了
+   - 用户强制关闭
+   - 其他情况，最终解释权在安卓系统
+   - 手机状态改变，比如说切换为**横屏模式**或者语言改变（这种情况会自动Destroy然后再create）
+# 5 事件钩子
+不同生命周期节点的切换安卓系统会回调不同的接口，比如上图的`onCreate`，
+其他事件驱动的钩子如下所示
 
-## 日志
+| 事件                 | 钩子（执行顺序从上到下）                              | 何意味                  |
+| ------------------ | ----------------------------------------- | -------------------- |
+| APP运行时按返回键返回主菜单    | 1.`onPause`2.`onStop`                     | Activity进入后台         |
+| 返回主菜单后又重新进入APP     | 1. `onRestart` 2 `onStart`  3. `onResume` | Activity进入前台         |
+| 打开分享（app失去焦点但内容显示） | `onPasue`                                 | Activity失去焦点但是内容还是显示 |
+| 取消分享（点击分享外的app区域）  | `onResume()`                              | APP重新获得焦点            |
+特殊说明
+1. `onRestart()`不会在每次Created到Started切换都会调，实际上，它只有在onStop调用后，Activity又恢复时才调用，
+2.  `onCreate`只在Activity创建时，执行一遍，类似的情况还有`onDestroy`
+3. `onPause()`调用时意味着Activity已经在屏幕上**失去焦点**，保持里面的代码轻量，否则可能UI会卡死，比如说来电通知可能会延迟
+4. `onStop()` Activity在屏幕上**不可见**
+5. `onDestroy()`: 在`onStop`之后调用
+   
+
+## 5.1 日志
 可以在安卓APP里面写日志，然后通过Logcat那边看输出。
 一个通用的实践是，在Activity.kt的类上面写常量
 `private const val TAG = "MainActivity"`
@@ -1360,7 +1441,7 @@ Log里面用后面的.{letter}来表示日志等级
 5. i: 一般性信息
 
 
-# 4 图标
+# 6 图标
 谈谈app的图标
 因为安卓设备的屏幕大小不一，屏幕密度的区别也不相同，所以你需要为不同屏幕密度准备不同的app图标
 **图标存放位置**
