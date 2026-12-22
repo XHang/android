@@ -1283,7 +1283,48 @@ color的渐变颜色读取是通过一个类委托实现的，这就是委托的
 3. Composition: 当composables执行时，生成的UI界面结构
 4. recomposition: 当app里面的state发生变化，Compose用最新的state重新执行相关的composables，这个过程就是recomposition
 
-# app的架构
+## 2.10 对话框
+对话框是一个弹出框，让用户决策或者输入一个额外信息，一般来说它不会占满全屏，而且用户需要把对话框完成才能继续
+代码示例
+```
+@Composable
+private fun FinalScoreDialog(
+   onPlayAgain: () -> Unit,
+   modifier: Modifier = Modifier
+) {
+   val activity = (LocalContext.current as Activity)
+
+   AlertDialog(
+       onDismissRequest = {
+           // Dismiss the dialog when the user clicks outside the dialog or on the back
+           // button. If you want to disable that functionality, simply use an empty
+           // onDismissRequest.
+       },
+       title = { Text(stringResource(R.string.congratulations)) },
+       text = { Text(stringResource(R.string.you_scored, 0)) },
+       modifier = modifier,
+       dismissButton = {
+           TextButton(
+               onClick = {
+                   activity.finish()
+               }
+           ) {
+               Text(text = stringResource(R.string.exit))
+           }
+       },
+       confirmButton = {
+           TextButton(
+               onClick = {
+                   onPlayAgain()
+               }
+           ) {
+               Text(text = stringResource(R.string.play_again))
+           }
+       }
+   )
+}
+```
+# 3 app的架构
 一般推荐app的架构是
 1. UI层：负责展示，和安卓API强依赖
 2. 数据层：负责数据存储加载等，不应该和安卓API强依赖
@@ -1294,14 +1335,14 @@ UI层和数据层之间需要单向通信
 具体在代码层面上，是这样的
 - `MainActivity.kt`:  主要放跟Activity有关的代码
 - UI包：主要放Composable函数
-## UI层
+## 3.1 UI层
 UI层又可以细分下去
 1. UI elements: 渲染数据到屏幕上(accept data and expose events)
 2. State holder: 存储UI数据，把数据暴露给UI，处理APP逻辑。一个常见的State holder 就是`viewModel`
 所以UI=UI elements+ UI state
 建议UI的state设置为不可变，这样连写都不行，自然不会有并发问题。
 当然除非数据的来源就是UI
-### `viewModel`
+### 3.1.1 `viewModel`
 有remember和MutableState的存在，为什么还需要viewModel?
 因为`remember和MutableState`和UI代码强耦合，没法把UI和数据分离开来。
 所以`viewModel`横空出世
@@ -1326,20 +1367,78 @@ data class GameUiState(
 4. GameViewModel添加UI状态的观察属性
 ```
 private val _uiState = MutableStateFlow(GameUiState())
+val uiState: StateFlow<GameUiState> = _uiState.asStateFlow() //可暴露给UI层
 ```
-特别说明的是，StateFlow是一个存储数据的容器，但是这个容器是可被观察的，当该容器的`value`属性发生变动时，它就会发送信号给UI工作流通知UI使其进行Ui更新。
+特别说明的是，
+1. StateFlow是一个存储数据的容器，但是这个容器是可被观察的，当该容器的`value`属性发生变动时，它就会发送信号给UI工作流通知UI使其进行Ui更新。
+2. 如果数据是需要反映到UI上的，就添加到`data class`,如果只是逻辑判断，不需要显示，就内置在`ViewModel`内
 
 
-# 3 测试
+3. 实际在UI上使用
+```
+@Composable
+fun GameScreen(viewModel: GameViewModel = viewModel()) {
+....
+}
+```
+GameScreen就是整个Activity的UI，让它从入口就增加一个viewmodel的参数
+6. 取到GameUiState实例。因为在viewmodel里面，`uiState`是被StateFlow包裹起来的，直接使用StateFlow也行，但是太麻烦了，每次都要用StateFlow来引用到GameUiState，所以
+```
+val gameUiState by viewModel.uiState.collectAsState()
+```
+直接取到gameUiState，同时`by`仍然保留它的跟踪功能
+然后你就可以在UI代码里面使用UI状态了
 
-## 3.1 本地测试
+1. 比如说UI展示，传给composabe函数
+```
+GameLayout(  
+    modifier = Modifier,  
+    gameUiState.currentScrambledWord, // here
+)
+```
+然后在GameLayout函数里面的Text组件显示
+```
+Text(  
+    text = currentScrambledWord,   //here
+    style = typography.displayMedium  
+)
+```
+同时由于currentScrambledWords被观察的，所以GameViewModel里面一旦修改了这个值Ui就能自动更新
+2. 把事件委托给GameViewModel，比如说下面这段代码
+```
+GameLayout(  
+    onUserGuessChange = { viewModel.updateUserGuess(it) },   
+)
+```
+onUserGuessChange就是TextField的一个onValueChange
+同时在GameViewModel补上这个updateUserGuess的逻辑
+3. viewModel里面的`_uiState`对应的data class改变的话这么写
+```
+_uiState.update { currentValue->  
+    currentValue.copy(  
+        isGuessedWordWrong = false,  
+        currentScrambledWord = pickRandomWordAndShuffle(),  
+        score = updatedScope  
+    )  
+}
+```
+这样用到data class显示的Ui都会同步更新
+为什么不把`_uiState`里面的`data class`成员变量直接赋值，而是要update然后copy?
+1. data class的变量是val，不可变
+2. MutableStateFlow跟踪的是`_uiState`，只有它重新给值了才会有UI重组
+
+
+# 4 测试
+
+## 4.1 本地测试
 本地测试不涉及UI，它是可以直接运行在PC, 测试代码工作正常与否
 要对一个函数进行本地测试
-1. 确认这个函数是否是公开的，如果是私有的，首先得改为公开，请删除`private` 替换为`internal`(module 内可见)
-2. 写上注解`@VisibleForTesting` 表示该函数的公开只是为了测试方便
-3. 构建测试用例结构，在src文件夹里面新建一个test/java文件夹，然后再新增一个包，包名要和被测试函数包名一致
-4. 新建一个测试类文件，比如说`TipCalculatorTests`
-5. 写测试代码
+1. 检查是否有junit依赖，如没有，add it `testImplementation("junit:junit:4.13.2")`
+2. 确认这个函数是否是公开的，如果是私有的，首先得改为公开，请删除`private` 替换为`internal`(module 内可见)
+3. 写上注解`@VisibleForTesting` 表示该函数的公开只是为了测试方便
+4. 构建测试用例结构，在src文件夹里面新建一个test/java文件夹，然后再新增一个包，包名要和被测试函数包名一致
+5. 新建一个测试类文件，比如说`TipCalculatorTests`
+6. 写测试代码
 ```
 @Test  
 fun calculateTip_20PercentNoRoundup(){  
@@ -1352,10 +1451,29 @@ fun calculateTip_20PercentNoRoundup(){
 }
 ```
 如上面所示，它就是检测calculateTip的计算结构对不对
-**bugs**
-单元测试报错
-`Caused by: java.lang.ClassNotFoundException: com.example.tiptime.MainActivityKt`
-## 3.2 instrumentation test
+
+### viewmodel测试
+虽然viewModel主要服务于UI，但实际它和UI不依赖，所以对它的测试属于本地测试
+编些测试代码示例
+1. 在本地文件夹。也就是test/java新增一个包，比如说`om.example.android.unscramble.ui.test`并添加对应的测试类比如说`GameViewModelTest`
+2. 在该测试类下面声明一个viewModel的示例，比如说
+   `private val viewModel = GameViewModel()`
+3. 编些测试代码，示例如下
+```
+@Test  
+fun gameViewModel_CorrectWordGuessed_ScoreUpdatedAndErrorFlagUnset() {  
+    var uiState = viewModel.uiState.value  
+    val correctWord = getUnscrambledWord(uiState.currentScrambledWord)  
+    viewModel.updateUserGuess(correctWord)  
+    viewModel.checkUserGuess()  
+    uiState = viewModel.uiState.value  
+    assertFalse(uiState.isGuessedWordWrong)  
+    assertEquals(SCORE_AFTER_FIRST_CORRECT_ANSWER, uiState.score)  
+}
+```
+值得一提的是，viewModel这个变量可以一直被多个测试函数所引用，而不会出现相互影响的问题
+因为Junit每次执行一个单元测试，都是新建一个新的测试类过来
+## 4.2 instrumentation test
 需要运行在手机或者模拟器上，然后模拟用户操作来测试功能
 测试代码结构跟本地测试有点像
 1. 在`src`下面新建文件夹`androidTest/java.`
@@ -1387,8 +1505,29 @@ fun calculate_20_percent_tip() {
     - `composeTestRule.onNodeWithText`可以根据文本查找对应的Composable
     - `performTextInput`: 可以模拟用户输入
     - `assertExists`: 判断函数接收者对应的`composable`是否存在，首先用预期的文本查找`composbale`,如果程序正常，这个`composable`应该是能找到的，如果找不到就说明程序有Bug
-# 4 概念
-## 4.1 Activity的生命周期
+## 4.3 测试目标
+1. 成功测试，就是测试正确数据是否能返回预期结果
+2. 错误测试，非法输入，错误是否能正常处理
+3. 边界测试，程序接受的输入达到允许的边界（开头或者结束），测试边界功能是否正常
+## 4.4 单元测试原则
+1. 专一：一个单元测试应该只关注一个方法，或者一个类，或者一个功能，而不是同时测试多个方法
+2. 确定性：无论执行多少遍单元测试，没有修改代码的情况下，测试结果应该是一致的
+3. 可理解：你的代码是给人看的，不是给神看的，最好一眼就能看出来你在干什么
+4. 自动化：一个成熟的单元测试应该要学会自己完成测试的所有内容，不需要其他人的介入
+5. 单元测试函数命名规范，例如`gameViewModel_CorrectWordGuessed_ScoreUpdatedAndErrorFlagUnset`
+   - `gameViewModel`: 测试的功能在哪个类下
+   - `CorrectWordGuessed` 测试的输入或者trigger是啥
+   - `ScoreUpdatedAndErrorFlagUnset`： 预期的结果是什么？
+## 测试覆盖率
+1. 在测试类所属的文件右键选择`**Run ‘GameViewModelTest' with Coverage**.`
+2. 当完成时，IDE右边会显示覆盖结果，如果有些文件没有显示，注意看下过滤器
+3. 找到你想要测试的功能类，看看覆盖率是不是100%，如果没有，可以双击该功能类，代码左侧会显示对应的代码是否已覆盖测试
+   - 绿色表示已覆盖测试
+   - 粉色表示还没有
+   
+没必要追求100%的完整覆盖率，但是很低的覆盖率也不可取，这意味着你的代码有些没有进行单元测试过
+# 5 概念
+## 5.1 Activity的生命周期
 Activity的生命周期指的是Activity从创建到死亡（安卓回收这个Activity的资源）的周期
 不像动植物的生命周期，你只能走一个方向。
 Activity生命周期不归DNA管，它可以在不同生命周期的节点上**反复横跳**。
@@ -1405,7 +1544,7 @@ Activity生命周期不归DNA管，它可以在不同生命周期的节点上**�
    - 用户强制关闭
    - 其他情况，最终解释权在安卓系统
    - 手机状态改变，比如说切换为**横屏模式**或者语言改变（这种情况会自动Destroy然后再create）
-# 5 事件钩子
+# 6 事件钩子
 不同生命周期节点的切换安卓系统会回调不同的接口，比如上图的`onCreate`，
 其他事件驱动的钩子如下所示
 
@@ -1423,7 +1562,7 @@ Activity生命周期不归DNA管，它可以在不同生命周期的节点上**�
 5. `onDestroy()`: 在`onStop`之后调用
    
 
-## 5.1 日志
+## 6.1 日志
 可以在安卓APP里面写日志，然后通过Logcat那边看输出。
 一个通用的实践是，在Activity.kt的类上面写常量
 `private const val TAG = "MainActivity"`
@@ -1441,7 +1580,7 @@ Log里面用后面的.{letter}来表示日志等级
 5. i: 一般性信息
 
 
-# 6 图标
+# 7 图标
 谈谈app的图标
 因为安卓设备的屏幕大小不一，屏幕密度的区别也不相同，所以你需要为不同屏幕密度准备不同的app图标
 **图标存放位置**
@@ -1499,3 +1638,25 @@ icon可能会被安卓系统裁剪，而处在安全区内的就不会被裁剪�
    - **Icon Type:** Launcher Icons (Adaptive and Legacy)
    - **Name:** `ic_launcher`
 1. 后面都是点击下一步，直接生成minmap相关的文件夹，drawable也有`ic_launcher_background`之类的文件了
+
+# 8 Gradle
+## 8.1 添加测试依赖
+有些依赖，你只想在测试阶段用，而不想apk打包时，也把这个依赖打包进去
+那么你可以这么写
+```
+dependencies {
+    ...
+    testImplementation("junit:junit:4.13.2")
+}
+```
+
+## 8.2 统一版本号
+有些依赖是属于一个大集团的，那么你只需要指定这个大集团的版本号，大集团下面的依赖的版本号就用填，也不用维护大量的版本号
+示例
+```
+implementation(platform("androidx.compose:compose-bom:2023.08.00"))
+implementation("androidx.compose.material3:material3")  
+implementation("androidx.compose.ui:ui")  
+implementation("androidx.compose.ui:ui-graphics")  
+implementation("androidx.compose.ui:ui-tooling-preview")
+```

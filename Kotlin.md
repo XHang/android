@@ -125,6 +125,14 @@ with(mainMonitorSecondaryBufferBackedCanvas) {
 ### 3.4.1 takeIf
 这个函数是成员函数，接受一个lambda，如果表达式的结果是true，则返回这个成员变量，否则返回Null
 
+### copy
+可以拷贝一个对象，指定修改的成员变量，同时保留其他的不变
+```
+`val jack =` `User(name =` `"Jack", age =` `1)`
+
+`val olderJack = jack.copy(age =` `2)`
+```
+
 
 # 4 模板
 Kotlin支持在字符串里面直接运用表达式，到时输出的字符串就会携带这个表达式的结构输出
@@ -913,3 +921,5 @@ fun main() {
 }
 ```
 可能还有其他opt in的方式，这里就略了。
+
+
